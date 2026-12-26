@@ -70,7 +70,9 @@ const fields=()=>C[cat].split(";").map(x=>{const o=x.split(":");return{k:o[0],o:
 const gUrl=q=>"https://www.google.com/search?q="+encodeURIComponent(q.trim()||"meilleurs produits tech");
 const gBtn=(p,q)=>$("a",p,"Rechercher sur Google",{className:"gb",href:gUrl(q()),target:"_blank",rel:"noopener",onclick:e=>{e.currentTarget.href=gUrl(q())}});
 const qForm=()=>[cat.slice(cat.indexOf(" ")+1),ask,...Object.entries(form).filter(e=>e[1]).map(([k,v])=>k==="min"?"prix min "+v+" "+S.d:k==="max"?"prix max "+v+" "+S.d:k.replace(/[<>]$/,"")+" "+v),"prix",S.p].filter(Boolean).join(" ");
-async function ia(prompt,json){const r=await fetch("/api/ia",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({prompt,json})});if(!r.ok)throw{code:r.status===429?"rate_limited":"error"};return r.json()}
+async function ia(prompt,json){const r=await fetch("/api/ia",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({prompt,json})});if(!r.ok)throw{code:r.status===429?"rate_limited":"error"};const d=await r.json();if(d.suggestions){SG=d.suggestions;setTimeout(showSG)}return d}
+let SG="";
+function showSG(){document.getElementById("sg")?.remove();if(!SG||!["Résultats","Assistant","Fiche","Explorer"].includes(view))return;const f=document.createElement("iframe");f.id="sg";f.title="Suggestions de recherche Google";f.setAttribute("sandbox","allow-popups allow-popups-to-escape-sandbox");f.srcdoc='<base target="_blank">'+SG;f.style.cssText="width:100%;height:70px;border:0;margin-top:8px";V.append(f)}
 const gemini=async(p,o)=>ia(p,false);
 gemini.json=async p=>{const t=(await ia(p,true)).text,a=t.search(/[\[{]/),b=Math.max(t.lastIndexOf("]"),t.lastIndexOf("}"));return JSON.parse(t.slice(a,b+1))};
 const go=x=>{view=x;draw()};
@@ -103,13 +105,13 @@ $("div",k,Object.entries(r.specs||{}).filter(e=>e[1]!=null).map(e=>e.join(" : ")
 if(c){if(c.score!=null)$("b",k,c.bad.length?"⚠️ Approchant":c.unk.length?"🔎 À vérifier":"✅ Correspond aux critères",{style:"display:block"});$("div",k,c.score==null?"":`Compatibilité ${c.score} %`+(c.bad.length?" · Non respecté : "+c.bad.join(", "):"")+(c.unk.length?" · Non vérifié : "+c.unk.join(", "):""))}
 $("small",k,`➕ ${r.avantages||"?"} ➖ ${r.inconvenients||"?"}`,{style:"display:block"});
 if(/^https:\/\//.test(r.url))$("a",k,"Voir la source / boutique ",{href:r.url,target:"_blank",rel:"noopener"});
-if(view!=="Fiche")$("button",k,"Détails",{className:"p",onclick:()=>{cur=r;back=view;go("Fiche")}});const fav=F.some(x=>x.nom===r.nom);$("button",k,fav?"★ Retirer":"☆ Favori",{onclick:()=>{F=fav?F.filter(x=>x.nom!==r.nom):[...F,{...r,cat}];save("f",F);draw()}});
+gBtn(k,()=>r.nom+" prix "+S.p).textContent="Voir le prix sur Google";if(view!=="Fiche")$("button",k,"Détails",{className:"p",onclick:()=>{cur=r;back=view;go("Fiche")}});const fav=F.some(x=>x.nom===r.nom);$("button",k,fav?"★ Retirer":"☆ Favori",{onclick:()=>{F=fav?F.filter(x=>x.nom!==r.nom):[...F,{...r,cat}];save("f",F);draw()}});
 const i=cmp.findIndex(x=>x.nom===r.nom);$("button",k,i<0?"Comparer":"✓ Comparé",{onclick:()=>{const rc=r.cat||cat;if(i>=0)cmp.splice(i,1);else if(cmp.length<4&&(!cmp[0]||cmp[0].cat===rc))cmp.push({...r,cat:rc});else alertMsg="4 produits maximum, même catégorie.";draw()}})}
 let last=false,alertMsg="",mode="large",sort="score",cur=null,back="Résultats";
 async function more(r){if(!sample){r.fiche={err:"Indisponible ici."};return draw()}r.fiche={wait:true};draw();
 try{const x=await sample(`Fais une recherche sur le produit "${r.nom}" (${r.marque||""}). Acheteur: ${S.p}, devise ${S.d}. Écris en français simple, sans Markdown: description, date de sortie, caractéristiques techniques complètes (explique brièvement les termes difficiles), avis des utilisateurs et des testeurs, avantages et inconvénients, pays où il est vendu, boutiques avec prix. ${r.demande?"Explique aussi pourquoi il convient ou non à cette demande: "+r.demande:""} N'invente rien: écris "inconnu" si non trouvé.`,{webSearch:true});r.fiche={text:x.text,sources:x.sources||[]}}catch{r.fiche={err:"La recherche a échoué. Réessayez."}}draw()}
 let shown="";
-function draw(){const N=document.getElementById("nav");N.textContent="";const tab={Résultats:"Recherche",Comparateur:"Favoris",Fiche:"Recherche",Aide:"Réglages"}[view]||view;
+function draw(){setTimeout(showSG);const N=document.getElementById("nav");N.textContent="";const tab={Résultats:"Recherche",Comparateur:"Favoris",Fiche:"Recherche",Aide:"Réglages"}[view]||view;
 [["Explorer","🏠\nAccueil"],["Recherche","🔍\nRecherche"],["Assistant","✨\nAssistant"],["Favoris","⭐\nMes choix"],["Réglages","👤\nProfil"]].forEach(([x,l],n)=>{const e=$("button",N,null,{className:x===tab?"p":"",onclick:()=>go(x)});ico(e,IN[n]);$("span",e,l.split("\n")[1])});V.textContent="";
 if(tab!==shown){shown=tab;V.classList.remove("slide");void V.offsetWidth;V.classList.add("slide");scrollTo(0,0)}
 const sub=list=>{const d=$("div",V,null,{className:"sub"});list.forEach(([x,l])=>$("button",d,l,{className:x===view?"p":"",onclick:()=>go(x)}))};
